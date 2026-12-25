@@ -359,7 +359,7 @@
               <MiscControls />
               <Define>USE_HAL_DRIVER,STM32F407xx</Define>
               <Undefine />
-              <IncludePath>../Core/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F4xx/Include;../Drivers/CMSIS/Include</IncludePath>
+              <IncludePath>../Core/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc;../Drivers/STM32F4xx_HAL_Driver/Inc/Legacy;../Drivers/CMSIS/Device/ST/STM32F4xx/Include;../Drivers/CMSIS/Include;../App;../Bsp;../EtherCAT/Device;../EtherCAT/Port;../EtherCAT/SSC</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -552,6 +552,111 @@
               <FileName>system_stm32f4xx.c</FileName>
               <FileType>1</FileType>
               <FilePath>../Core/Src/system_stm32f4xx.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>App</GroupName>
+          <Files>
+            <File>
+              <FileName>light_app.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/light_app.c</FilePath>
+            </File>
+            <File>
+              <FileName>light_runtime.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../App/light_runtime.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>Bsp</GroupName>
+          <Files>
+            <File>
+              <FileName>light_aux.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Bsp/light_aux.c</FilePath>
+            </File>
+            <File>
+              <FileName>light_dac.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Bsp/light_dac.c</FilePath>
+            </File>
+            <File>
+              <FileName>light_pwm.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Bsp/light_pwm.c</FilePath>
+            </File>
+            <File>
+              <FileName>light_wave.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../Bsp/light_wave.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>EtherCAT/Device</GroupName>
+          <Files>
+            <File>
+              <FileName>light_objects.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../EtherCAT/Device/light_objects.c</FilePath>
+            </File>
+            <File>
+              <FileName>light_ssc.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../EtherCAT/Device/light_ssc.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>EtherCAT/Port</GroupName>
+          <Files>
+            <File>
+              <FileName>et1100.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../EtherCAT/Port/et1100.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>EtherCAT/SSC</GroupName>
+          <Files>
+            <File>
+              <FileName>coeappl.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../EtherCAT/SSC/coeappl.c</FilePath>
+            </File>
+            <File>
+              <FileName>ecatappl.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../EtherCAT/SSC/ecatappl.c</FilePath>
+            </File>
+            <File>
+              <FileName>ecatcoe.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../EtherCAT/SSC/ecatcoe.c</FilePath>
+            </File>
+            <File>
+              <FileName>ecatslv.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../EtherCAT/SSC/ecatslv.c</FilePath>
+            </File>
+            <File>
+              <FileName>mailbox.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../EtherCAT/SSC/mailbox.c</FilePath>
+            </File>
+            <File>
+              <FileName>objdef.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../EtherCAT/SSC/objdef.c</FilePath>
+            </File>
+            <File>
+              <FileName>sdoserv.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../EtherCAT/SSC/sdoserv.c</FilePath>
             </File>
           </Files>
         </Group>

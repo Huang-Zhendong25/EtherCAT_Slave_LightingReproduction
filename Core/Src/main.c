@@ -25,7 +25,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include "light_runtime.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -97,7 +97,8 @@ int main(void)
   MX_I2C3_Init();
   MX_TIM5_Init();
   /* USER CODE BEGIN 2 */
-
+  /* 所有外设初始化完成后先禁光，主循环再探测 ET1100 并启动 SSC。 */
+  LightRuntime_Init();
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -107,6 +108,8 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    /* 协议栈和辅助服务共用主循环，此处避免阻塞延时。 */
+    LightRuntime_Poll();
   }
   /* USER CODE END 3 */
 }
@@ -167,8 +170,8 @@ void SystemClock_Config(void)
 void Error_Handler(void)
 {
   /* USER CODE BEGIN Error_Handler_Debug */
-  /* User can add his own implementation to report the HAL error return state */
-  __disable_irq();
+  /* 初始化失败时也必须将中心门控拉低。 */
+  LightRuntime_EmergencyOff();
   while (1)
   {
   }

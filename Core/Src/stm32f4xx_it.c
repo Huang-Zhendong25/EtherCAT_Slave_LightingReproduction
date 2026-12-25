@@ -22,6 +22,10 @@
 #include "stm32f4xx_it.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "light_runtime.h"
+#include "light_app.h"
+#include "light_aux.h"
+#include "light_pwm.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -71,7 +75,7 @@ extern TIM_HandleTypeDef htim6;
 void NMI_Handler(void)
 {
   /* USER CODE BEGIN NonMaskableInt_IRQn 0 */
-
+  LightRuntime_EmergencyOff();
   /* USER CODE END NonMaskableInt_IRQn 0 */
   /* USER CODE BEGIN NonMaskableInt_IRQn 1 */
    while (1)
@@ -86,7 +90,7 @@ void NMI_Handler(void)
 void HardFault_Handler(void)
 {
   /* USER CODE BEGIN HardFault_IRQn 0 */
-
+  LightRuntime_EmergencyOff();
   /* USER CODE END HardFault_IRQn 0 */
   while (1)
   {
@@ -101,7 +105,7 @@ void HardFault_Handler(void)
 void MemManage_Handler(void)
 {
   /* USER CODE BEGIN MemoryManagement_IRQn 0 */
-
+  LightRuntime_EmergencyOff();
   /* USER CODE END MemoryManagement_IRQn 0 */
   while (1)
   {
@@ -116,7 +120,7 @@ void MemManage_Handler(void)
 void BusFault_Handler(void)
 {
   /* USER CODE BEGIN BusFault_IRQn 0 */
-
+  LightRuntime_EmergencyOff();
   /* USER CODE END BusFault_IRQn 0 */
   while (1)
   {
@@ -131,7 +135,7 @@ void BusFault_Handler(void)
 void UsageFault_Handler(void)
 {
   /* USER CODE BEGIN UsageFault_IRQn 0 */
-
+  LightRuntime_EmergencyOff();
   /* USER CODE END UsageFault_IRQn 0 */
   while (1)
   {
@@ -234,7 +238,23 @@ void EXTI1_IRQHandler(void)
 void TIM2_IRQHandler(void)
 {
   /* USER CODE BEGIN TIM2_IRQn 0 */
-
+  if ((TIM2->DIER & TIM_DIER_CC1IE) != 0U)
+  {
+    /* SYNC0 提交有严格时限，直接读取 CCR1，同时应答 CC1IF。
+       读取前后都检查过捕获，只清 CC1OF，避免抹掉新到达的 CC1IF。 */
+    const uint32_t status = TIM2->SR;
+    if ((status & (TIM_SR_CC1IF | TIM_SR_CC1OF)) != 0U)
+    {
+      const uint32_t captured = TIM2->CCR1;
+      const bool over = ((status | TIM2->SR) & TIM_SR_CC1OF) != 0U;
+      if (over)
+      {
+        TIM2->SR = ~TIM_SR_CC1OF;
+      }
+      Light_OnSync(captured, over);
+    }
+    return;
+  }
   /* USER CODE END TIM2_IRQn 0 */
   HAL_TIM_IRQHandler(&htim2);
   /* USER CODE BEGIN TIM2_IRQn 1 */
@@ -271,5 +291,15 @@ void TIM6_DAC_IRQHandler(void)
 }
 
 /* USER CODE BEGIN 1 */
+/* TIM7 按单总线时隙推进测温，驱动自行清除更新标志。 */
+void TIM7_IRQHandler(void)
+{
+  LightAux_TimerIRQ();
+}
 
+/* DMA 由调光驱动直接管理，在此处理波形耗尽或传输错误。 */
+void DMA2_Stream5_IRQHandler(void)
+{
+  LightPwm_DmaIRQ();
+}
 /* USER CODE END 1 */

@@ -13,3 +13,8 @@
 /MDK-ARM/DebugConfig/
 /MDK-ARM/JLinkLog.txt
 /MDK-ARM/JLinkSettings.ini
+/MDK-ARM/startup_stm32f407xx.lst
+/MDK-ARM/RTE/_code/RTE_Components.h
+
+# Beckhoff ET9300 is supplied separately under its SSC license.
+/EtherCAT/SSC/
