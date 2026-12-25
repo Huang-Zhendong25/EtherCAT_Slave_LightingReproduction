@@ -1,0 +1,15 @@
+# Local editor and Keil Assistant state
+/.vscode/
+/MDK-ARM/.vscode/
+*.uvguix.*
+*.uvgui.*
+*.uvprojx.bak
+*.uvoptx.bak
+
+# Keil-generated binaries, listings and debug sessions
+/MDK-ARM/code/
+/MDK-ARM/Objects/
+/MDK-ARM/Listings/
+/MDK-ARM/DebugConfig/
+/MDK-ARM/JLinkLog.txt
+/MDK-ARM/JLinkSettings.ini
