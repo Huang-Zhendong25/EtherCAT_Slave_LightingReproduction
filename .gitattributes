@@ -1,0 +1,12 @@
+# Both sides hash the exact bytes of these protocol and calibration inputs.
+**/directions.tsv -text
+**/LustageLight.xml -text
+/windows_app/code/assets/*.csv -text
+/windows_app/code/assets/calib.json -text
+# Keep command files native and sources for the Linux host LF on Windows too.
+/windows_app/code/*.cmd text eol=crlf
+/ubuntu_master/**/*.py text eol=lf
+/ubuntu_master/**/*.cpp text eol=lf
+/ubuntu_master/**/*.hpp text eol=lf
+/ubuntu_master/**/*.h text eol=lf
+/ubuntu_master/**/CMakeLists.txt text eol=lf

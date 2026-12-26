@@ -262,7 +262,7 @@ python -B ../output/从站测试/run_all.py --image
 | [SSC 集成](../output/从站测试/ssc/README.md) | 真实 7 个 SSC 模块、对象字典和应用共同运行。20 个场景覆盖 CoE 邮箱、DAC 错误诊断与同会话重试、固定映射、状态转换、两种 SYNC0 输出模式、RGB/六色、恢复、错误周期和看门狗等，另核对 ESI 关键字段 |
 | [应用状态机](../output/从站测试/app/README.md) | 65,542 次连续提交、16 位周期号与 TIM2 回绕、截止边界、故障复位、准备期间插入中断 |
 | [调光和 DAC](../output/从站测试/pwm/README.md) | 65,536 个输入码、六色各 4001 种总脉宽、末尾保护、DMA 与 DAC 异常 |
-| [辅助服务](../output/从站测试/aux/test_aux.c) | 负温、CRC、超时、数码管显示和 NACK 重试、状态灯、风扇 |
+| [辅助服务](../output/从站测试/auxiliary/test_auxiliary.c) | 负温、CRC、超时、数码管显示和 NACK 重试、状态灯、风扇 |
 | [ET1100 失败路径](../output/从站测试/port/test_port.c) | 4 种对齐偏移、11 种长度、2 个读入口，核对清零范围、两侧保护字节和首错锁存 |
 | [镜像检查](../output/从站测试/run_all.py) | HEX 校验和、Flash 范围、五个 IRQ 向量、实际链接的 SSC 回调、波形缓冲区地址与大小 |
 
