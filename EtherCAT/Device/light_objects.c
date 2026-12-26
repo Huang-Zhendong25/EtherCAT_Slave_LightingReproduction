@@ -40,6 +40,7 @@ static const TSDOINFOENTRYDESC current[] = {RO8, RO16, RO16, RO16, RO16, RO16, R
 static const TSDOINFOENTRYDESC aux[] = {RO8, RW8, RW8, RW16, RW8};
 static const TSDOINFOENTRYDESC setup[] = {RO8, RW8, RW16, RW16, RW16, RW16, RW16, RW16, RW16, RO8};
 static const TSDOINFOENTRYDESC uid[] = {RO8, RO32, RO32, RO32};
+static const TSDOINFOENTRYDESC dacDiag[] = {RO8, RO32, RO16};
 static const TSDOINFOENTRYDESC rx[] = {RO8, RXP, RXP, RXP, RXP, RXP, RXP, RXP, RXP};
 static const TSDOINFOENTRYDESC tx[] = {RO8, TXP, TXP};
 static const TSDOINFOENTRYDESC rxMap[] = {RO8, RO32, RO32, RO32, RO32, RO32, RO32, RO32, RO32};
@@ -60,7 +61,8 @@ static UINT16 sm3[] = {1, 0x1A00};
  * counts 的顺序对应下方 RECORD 的第 4 个参数，计算时扣除子索引 0。 */
 #define COUNT(a) ((sizeof(a) / sizeof((a)[0])) - 1U)
 static UINT16 counts[] = {COUNT(info), COUNT(binding), COUNT(diag), COUNT(current),
-                          COUNT(aux), COUNT(setup), COUNT(uid), COUNT(tx), COUNT(rx)};
+                          COUNT(aux), COUNT(setup), COUNT(uid), COUNT(dacDiag),
+                          COUNT(tx), COUNT(rx)};
 
 static UINT32 diagnostic(UINT8 sub)
 {
@@ -75,6 +77,7 @@ static UINT32 diagnostic(UINT8 sub)
     case 5: return d.lostSync;
     case 6: return d.rejected;
     case 7: return d.communication;
+    case 8: return 1U; /* DAC 诊断格式版本。旧固件此保留位读作 0，没有 0x2007。 */
     case 9: return (Light_Feedback().status & 2U) ? LIGHT_CYCLE_NS : 0U;
     case 10: return d.cycle;
     default: return 0;
@@ -114,6 +117,8 @@ static UINT8 readValue(UINT16 index, UINT8 sub, UINT32 size, UINT16 *data, UINT8
         else if (sub == 9) value = c->configured;
         break;
     case 0x2006: value = Light_UidWord(sub - 1U); break;
+    /* 仅返回驱动缓存，诊断读取不访问 I²C，也不重新提交 DAC。 */
+    case 0x2007: value = sub == 1 ? LightDac_LastError() : LightDac_LastDetail(); break;
     case 0x6000: value = sub == 1 ? lightTxImage.status : lightTxImage.applied; break;
     case 0x7000:
         if (sub == 1) value = lightRxImage.control;
@@ -150,7 +155,7 @@ static UINT8 writeValue(UINT16 index, UINT8 sub, UINT32 size, UINT16 *data, UINT
         break;
     case 0x2005:
         /* 即使中途写错参数，旧配置也保持失效。只有向子索引 8 写 1
-         * 且整组参数校验、两片 DAC 设置都成功，才重新置位 Configured。 */
+         * 且整组参数校验、所需 DAC 设置都成功，才重新置位 Configured。 */
         Light_Invalidate();
         if (sub == 1) {
             if (v > 1) return ABORTIDX_VALUE_EXCEEDED;
@@ -185,12 +190,13 @@ TOBJECT ApplicationObjDic[] = {
     ENTRY(0x1C13, DEFTYPE_UNSIGNED16, OBJCODE_ARR, assign, "SM3 assignment", sm3, NULL, NULL),
     RECORD(0x2000, info, "Device\0Protocol\0Capabilities\0CalibrationID", 0, NULL),
     RECORD(0x2001, binding, "Binding\0LampID", 1, writeValue),
-    RECORD(0x2002, diag, "Diagnostics\0Temperature\0Valid\0FaultCode\0Misses\0LostSync\0Rejected\0Communication\0Reserved\0CyclePeriodNs\0Cycle", 2, NULL),
+    RECORD(0x2002, diag, "Diagnostics\0Temperature\0Valid\0FaultCode\0Misses\0LostSync\0Rejected\0Communication\0DacDiagVersion\0CyclePeriodNs\0Cycle", 2, NULL),
     RECORD(0x2003, current, "Applied mA\0" COLORS, 3, NULL),
     RECORD(0x2004, aux, "Auxiliary\0DisplayEnable\0LED mode\0LED period ms\0Fan", 4, writeValue),
     RECORD(0x2005, setup, "Configuration\0Mode\0" COLORS "\0Commit\0Configured", 5, writeValue),
     RECORD(0x2006, uid, "BoardUID\0Word0\0Word1\0Word2", 6, NULL),
-    RECORD(0x6000, tx, "Feedback\0StatusWord\0AppliedCycle", 7, NULL),
-    RECORD(0x7000, rx, "Command\0ControlWord\0TargetCycle\0" COLORS, 8, NULL),
+    RECORD(0x2007, dacDiag, "DAC diagnostics\0LastError\0LastDetail", 7, NULL),
+    RECORD(0x6000, tx, "Feedback\0StatusWord\0AppliedCycle", 8, NULL),
+    RECORD(0x7000, rx, "Command\0ControlWord\0TargetCycle\0" COLORS, 9, NULL),
     {NULL,NULL,0xFFFF,{0,0},NULL,NULL,NULL,NULL,NULL,0}
 };

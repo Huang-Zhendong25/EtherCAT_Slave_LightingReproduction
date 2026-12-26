@@ -126,10 +126,16 @@ bool Light_Configure(uint8_t mode, const uint16_t ma[6])
         (mode == 0U && (ma[3] || ma[4] || ma[5])) ||
         !LightDac_Encode(ma, code)) return false;
 
-    /* PRE-OP 禁光后配置两片 DAC。I²C 读写期间保持中断开放，
-     * 两片均写入并回读成功后，才允许主站使用这一组电流设定。 */
+    /* PRE-OP 禁光后只配置有非零电流通道的 DAC。I²C 读写期间保持中断开放，
+     * 所需芯片均写入并读回成功后，才允许主站使用这一组电流设定。 */
     cfg.configured = false;
     LightPwm_Off();
+    if (LightPwm_Failed()) {
+        key = Light_Lock();
+        trip(LIGHT_TIMING);
+        Light_Unlock(key);
+        return false;
+    }
     if (!LightDac_Set(ma)) {
         key = Light_Lock();
         trip(LIGHT_DAC);

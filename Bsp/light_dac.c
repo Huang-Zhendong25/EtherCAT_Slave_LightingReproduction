@@ -3,7 +3,7 @@
 #include "i2c.h"
 
 #define DAC_ADDRESS        (0x60U << 1)
-#define DAC_TIMEOUT_MS     5U
+#define DAC_TIMEOUT_MS     10U
 #define DAC_MAX_CODE       2470U
 #define DAC_SETTLE_MS      1U
 #define DAC_LDAC_PINS      (DAC1_LDAC_N_Pin | DAC2_LDAC_N_Pin)
@@ -29,6 +29,16 @@ static const DacPoint curve[LIGHT_CHANNELS][4] = {
 };
 
 static volatile uint8_t enabledMask;
+static volatile uint32_t lastError;
+static volatile uint16_t lastDetail;
+
+enum {
+    DAC_TX = 1,
+    DAC_RX = 2,
+    DAC_HEADER = 3,
+    DAC_HIGH = 4,
+    DAC_LOW = 5
+};
 
 static bool EncodeChannel(unsigned channel, uint16_t ma, uint16_t *out)
 {
@@ -77,69 +87,107 @@ bool LightDac_Encode(const uint16_t ma[6], uint16_t code[6])
     return true;
 }
 
-/* MCP4728 数据手册 DS22187E 图 5-8、5-15。Multi-Write 只写易失输入寄存器，
- * UDAC = 1 使输出等到 LDAC 下降沿再更新。读回时，每通道前 3 字节为输入
- * 寄存器、后 3 字节为 EEPROM，校验时按 6 字节跨距取前半段。 */
-static bool StageDac(I2C_HandleTypeDef *bus, const uint16_t code[4])
+static bool DacFailure(unsigned chip, unsigned attempt, unsigned channel,
+                       unsigned stage, uint32_t reason)
 {
-    uint8_t tx[12];
+    lastDetail = (uint16_t)((attempt << 8) | channel);
+    lastError = (chip << 24) | (stage << 16) | (reason & 0xFFFFU);
+    return false;
+}
+
+/* MCP4728 DS22187E 表 4-5、§5.6.2、图 5-15。LDAC 保持高，Multi-Write
+ * 的 UDAC=0 让该通道在最后的 ACK 后立即更新，不依赖读回之后的锁存沿。
+ * 只写易失寄存器。每通道读回 6 字节，校验前 3 字节，跳过 EEPROM。 */
+static bool WriteAndCheck(I2C_HandleTypeDef *bus, unsigned chip, unsigned attempt,
+                          const uint16_t code[4])
+{
+    uint8_t tx[4][3];
     uint8_t rx[24];
     unsigned i;
     for (i = 0; i < 4U; ++i) {
-        tx[3U*i]      = (uint8_t)(0x41U | (i << 1));
-        tx[3U*i + 1U] = (uint8_t)(0x80U | (code[i] >> 8));
-        tx[3U*i + 2U] = (uint8_t)code[i];
+        tx[i][0] = (uint8_t)(0x40U | (i << 1));
+        tx[i][1] = (uint8_t)(0x80U | (code[i] >> 8));
+        tx[i][2] = (uint8_t)code[i];
+        if (HAL_I2C_Master_Transmit(bus, DAC_ADDRESS, tx[i], sizeof(tx[i]),
+                                    DAC_TIMEOUT_MS) != HAL_OK) {
+            return DacFailure(chip, attempt, i + 1U, DAC_TX, HAL_I2C_GetError(bus));
+        }
     }
-    if (HAL_I2C_Master_Transmit(bus, DAC_ADDRESS, tx, sizeof(tx), DAC_TIMEOUT_MS) != HAL_OK ||
-        HAL_I2C_Master_Receive(bus, DAC_ADDRESS, rx, sizeof(rx), DAC_TIMEOUT_MS) != HAL_OK) {
-        return false;
+    if (HAL_I2C_Master_Receive(bus, DAC_ADDRESS, rx, sizeof(rx), DAC_TIMEOUT_MS) != HAL_OK) {
+        return DacFailure(chip, attempt, 0U, DAC_RX, HAL_I2C_GetError(bus));
     }
     for (i = 0; i < 4U; ++i) {
         const uint8_t *in = &rx[6U*i];
-        if ((in[0] & 0xB0U) != (0x80U | (i << 4)) ||
-            in[1] != tx[3U*i + 1U] || in[2] != tx[3U*i + 2U]) {
-            return false;
+        /* RDY=1、POR=1、通道序号、输入寄存器、地址低三位 000。 */
+        const uint8_t header = (uint8_t)(0xC0U | (i << 4));
+        if (in[0] != header) {
+            return DacFailure(chip, attempt, i + 1U, DAC_HEADER, (header << 8) | in[0]);
+        }
+        if (in[1] != tx[i][1]) {
+            return DacFailure(chip, attempt, i + 1U, DAC_HIGH, (tx[i][1] << 8) | in[1]);
+        }
+        if (in[2] != tx[i][2]) {
+            return DacFailure(chip, attempt, i + 1U, DAC_LOW, (tx[i][2] << 8) | in[2]);
         }
     }
+    return true;
+}
+
+static bool ConfigureDac(I2C_HandleTypeDef *bus, unsigned chip, const uint16_t code[4])
+{
+    if (WriteAndCheck(bus, chip, 1U, code)) {
+        return true;
+    }
+    /* 仅重置传输失败的专用 I2C 外设。读回不符时直接整片重写一次。
+     * 重初始化失败保留第一次传输的错误，不在 SDO 回调中循环等待。 */
+    if (((lastError >> 16) & 0xFFU) <= DAC_RX &&
+        (HAL_I2C_DeInit(bus) != HAL_OK || HAL_I2C_Init(bus) != HAL_OK)) {
+        return false;
+    }
+    if (!WriteAndCheck(bus, chip, 2U, code)) {
+        return false;
+    }
+    lastError = 0U;
+    lastDetail = 0U;
     return true;
 }
 
 void LightDac_Init(void)
 {
     enabledMask = 0U;
+    lastError = 0U;
+    lastDetail = 0U;
     GPIOB->BSRR = DAC_LDAC_PINS;
 }
 
 bool LightDac_Set(const uint16_t ma[6])
 {
-    uint16_t code[6];
-    uint16_t ac[4] = {0, 0, 0, 0};
+    uint16_t code[8] = {0}; /* RGBW、AC 和第二片的两个未用通道。 */
     uint8_t mask = 0;
     unsigned i;
-    /* 先清除全部使能位。第一片写 RGBW，第二片写 A、C 和两个零，均读回正确后再同步锁存。 */
-    enabledMask = 0U;
-    GPIOB->BSRR = DAC_LDAC_PINS;
+    /* 调用者已先停 PWM 并拉低门控。写入中途失败时模拟电压可能部分更新，
+     * 但全部门控保持关闭。每次完整重写所需芯片，全部校验通过后才发布掩码。 */
+    LightDac_Init();
     if (!LightDac_Encode(ma, code)) {
         return false;
     }
-    ac[0] = code[4];
-    ac[1] = code[5];
-    if (!StageDac(&hi2c1, code) || !StageDac(&hi2c2, ac)) {
-        return false;
-    }
-    GPIOB->BSRR = (uint32_t)DAC_LDAC_PINS << 16;
-    for (i = 0; i < 64U; ++i) {
-        __NOP();
-    }
-    GPIOB->BSRR = DAC_LDAC_PINS;
-    /* IADJ 的标称 RC 时间常数为 100 µs。此处预留稳定时间，
-     * 实际电流和振荡情况仍需测量，寄存器读回只能核对配置。 */
-    HAL_Delay(DAC_SETTLE_MS);
     for (i = 0; i < LIGHT_CHANNELS; ++i) {
         if (code[i] != 0U) {
             mask |= (uint8_t)(1U << i);
         }
     }
+    if (mask == 0U) {
+        return true;
+    }
+    if ((mask & 0x0FU) != 0U && !ConfigureDac(&hi2c1, 1U, code)) {
+        return false;
+    }
+    if ((mask & 0x30U) != 0U && !ConfigureDac(&hi2c2, 2U, &code[4])) {
+        return false;
+    }
+    /* IADJ 的标称 RC 时间常数为 100 µs。此处预留稳定时间，
+     * 实际电流和振荡情况仍需测量，寄存器读回只能核对配置。 */
+    HAL_Delay(DAC_SETTLE_MS);
     enabledMask = mask;
     return true;
 }
@@ -147,4 +195,14 @@ bool LightDac_Set(const uint16_t ma[6])
 uint8_t LightDac_EnabledMask(void)
 {
     return enabledMask;
+}
+
+uint32_t LightDac_LastError(void)
+{
+    return lastError;
+}
+
+uint16_t LightDac_LastDetail(void)
+{
+    return lastDetail;
 }

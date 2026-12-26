@@ -6,7 +6,7 @@
  */
 #include "main.h"
 #include "el9800hw.h"
-#include <string.h>
+#include <stddef.h>
 
 #define EEPROM_WAIT_MS          1500U
 #define SPI_SPIN_LIMIT          1024U
@@ -434,8 +434,14 @@ void HW_EscRead(MEM_ADDR *dst, UINT16 addr, UINT16 size)
 {
     if (!burst(addr, (uint8_t *)dst, size, false) && dst != NULL)
     {
-        /* SSC 的读接口没有返回值。失败时清空整段，防止误用旧帧或半帧数据。 */
-        memset(dst, 0, size);
+        /* 失败时丢弃旧帧或半帧。SSC 的目标地址可能未按 4 字节对齐，
+         * 用 volatile 字节写，防止编译器生成要求字对齐的批量清零指令。 */
+        volatile uint8_t *bytes = (volatile uint8_t *)dst;
+        UINT16 i;
+        for (i = 0U; i < size; ++i)
+        {
+            bytes[i] = 0U;
+        }
     }
 }
 

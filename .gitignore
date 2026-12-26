@@ -5,6 +5,8 @@
 *.uvgui.*
 *.uvprojx.bak
 *.uvoptx.bak
+# Per-user probe selection and debug state
+/MDK-ARM/*.uvoptx
 
 # Keil-generated binaries, listings and debug sessions
 /MDK-ARM/code/

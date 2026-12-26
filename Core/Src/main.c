@@ -97,6 +97,8 @@ int main(void)
   MX_I2C3_Init();
   MX_TIM5_Init();
   /* USER CODE BEGIN 2 */
+  //HAL_GPIO_WritePin(STATUS_LED_N_GPIO_Port, STATUS_LED_N_Pin, GPIO_PIN_RESET);
+  //HAL_Delay(1000);
   /* 所有外设初始化完成后先禁光，主循环再探测 ET1100 并启动 SSC。 */
   LightRuntime_Init();
   /* USER CODE END 2 */

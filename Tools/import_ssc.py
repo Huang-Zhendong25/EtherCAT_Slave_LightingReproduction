@@ -45,6 +45,13 @@ def adapt(name, raw):
         raise ValueError("Unexpected stack file: " + name)
     if name == "el9800hw.h":
         text = hardware_header(text)
+    if name == "coeappl.c":
+        # 0x1C00 的四个 U8 存在两个 UINT16 中。F407 按低字节先响应单项 SDO。
+        # 返回次序为邮箱出、邮箱入、RxPDO、TxPDO，不能把 SM2/3 方向对调。
+        source = "TOBJ1C00 sSyncmanagertype = {0x04, {0x0102, 0x0304}};"
+        if text.count(source) != 1:
+            raise ValueError("Unexpected SSC 0x1C00 layout, check byte order")
+        text = text.replace(source, "TOBJ1C00 sSyncmanagertype = {0x04, {0x0201, 0x0403}};")
     if name == "ecat_def.h":
         for key, version in [("MAJOR", "5"), ("MINOR", "12")]:
             if not re.search(r"#define\s+SSC_VERSION_" + key + r"\s+" + version + r"\b", text):
